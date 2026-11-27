@@ -352,3 +352,9 @@ impl core::ops::BitAnd<IrqFlags2> for u8 {
         self & rhs as Self
     }
 }
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TxPower {
+    Standard(i8),
+    High(i8),
+}

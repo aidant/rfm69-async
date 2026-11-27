@@ -18,6 +18,9 @@ const VERSION_CHECK: u8 = 0x24;
 const F_SCALE: u64 = 1_000_000;
 const FOSC: u64 = 32_000_000 * F_SCALE;
 const FSTEP: u64 = FOSC / 524_288; // FOSC/2^19
+const PA_LEVEL_PA0_ON: u8 = 0x80;
+const PA_LEVEL_PA1_ON: u8 = 0x40;
+const PA_LEVEL_PA2_ON: u8 = 0x20;
 
 /// The rfm69 transceiver
 pub struct Rfm69<SPI, RESET, DIO0, DELAY> {
@@ -365,6 +368,19 @@ where
         debug!("Rx: Rssi {}; Len {}", rssi, len);
 
         Ok(packet)
+    }
+
+    /// Configure the transmit power and antennas in corresponding register
+    pub async fn set_tx_power(&mut self, tx_power: TxPower) -> Result<(), Error<E, RESET::Error, DIO0::Error>> {
+        let pa_level = match tx_power {
+            // -18dBm to +13dBm
+            TxPower::Standard(level) => PA_LEVEL_PA0_ON | (level.clamp(-18, 13) + 18) as u8,
+            // -2dBm to +13dBm
+            TxPower::High(level @ ..=13) => PA_LEVEL_PA1_ON | (level.max(-2) + 18) as u8,
+            // +14dBm to +17dBm
+            TxPower::High(level) => PA_LEVEL_PA1_ON | PA_LEVEL_PA2_ON | (level.min(17) + 14) as u8,
+        };
+        self.write_register(Register::PaLevel, pa_level).await
     }
 }
 
